@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Project 17: Grover's Search Live Demo</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --card: #171a24;
+      --border: #2a2f42;
+      --text: #eef1f7;
+      --muted: #9aa4bd;
+      --accent: #f5b942;
+      --good: #34d399;
+      --bad: #f87171;
+      --blue: #60a5fa;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; }
+    .container { max-width: 1050px; margin: 0 auto; }
+    h1 { margin: 0 0 6px; font-size: 1.5rem; }
+    .subtitle { color: var(--muted); margin-bottom: 18px; font-size: 0.92rem; }
+    .tabs { display: flex; gap: 10px; margin-bottom: 18px; }
+    .tab-btn {
+      background: var(--card); color: var(--muted); border: 1px solid var(--border);
+      padding: 10px 18px; border-radius: 8px; cursor: pointer; font-weight: 600;
+    }
+    .tab-btn.active { background: var(--accent); color: #111; border-color: var(--accent); }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; margin-bottom: 16px;
+    }
+    .row { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+    .controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+    button.action {
+      background: #252b3d; color: var(--text); border: 1px solid var(--border);
+      padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 600;
+    }
+    button.action:hover { border-color: var(--accent); }
+    button.action.primary { background: var(--accent); color: #111; border-color: var(--accent); }
+    button.action.active-loop { background: var(--blue); color: #111; border-color: var(--blue); }
+    .chests {
+      display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; margin-top: 14px;
+    }
+    .chest {
+      background: #1e2333; border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 6px; text-align: center; cursor: pointer; transition: 0.2s;
+    }
+    .chest.target { border: 2px solid var(--accent); background: #26221a; }
+    .chest.opened .icon { transform: scale(1.1); }
+    .chest .code { font-family: monospace; font-size: 0.85rem; color: var(--muted); }
+    .chest .icon { font-size: 1.5rem; margin: 4px 0; transition: 0.2s; }
+    .chest .prob { font-size: 0.9rem; font-weight: 700; color: var(--text); }
+    .chest.target .prob { color: var(--accent); }
+    .lock-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: #221f17; border: 1px solid var(--accent); color: var(--accent);
+      padding: 6px 12px; border-radius: 999px; font-family: monospace; font-weight: 700;
+    }
+    .math-box {
+      background: #10131c; border: 1px solid var(--border); border-radius: 10px;
+      padding: 14px; font-family: monospace; font-size: 0.92rem; line-height: 1.65;
+    }
+    .badge-neg { color: var(--bad); font-weight: 700; }
+    .badge-pos { color: var(--good); font-weight: 700; }
+    svg.chart { width: 100%; height: 200px; background: #10131c; border-radius: 10px; border: 1px solid var(--border); }
+    /* Sudoku grid */
+    .sudoku-grid { display: grid; grid-template-columns: repeat(2, 84px); gap: 8px; }
+    .cell-btn {
+      height: 84px; font-size: 2rem; font-weight: 800; border-radius: 10px;
+      background: #1e2333; color: var(--text); border: 2px solid var(--border); cursor: pointer;
+    }
+    .cell-btn:hover { border-color: var(--accent); }
+    .gate-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; flex: 1; min-width: 260px; }
+    .gate-item {
+      background: #10131c; border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 12px; font-family: monospace; font-size: 0.88rem;
+    }
+    .gate-item.pass { border-color: var(--good); }
+    .gate-item.fail { border-color: var(--bad); }
+    .bars { display: grid; grid-template-columns: repeat(16, 1fr); gap: 4px; align-items: end; height: 140px; margin-top: 12px; }
+    .bar-col { display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; }
+    .bar { width: 100%; background: var(--blue); border-radius: 4px 4px 0 0; min-height: 2px; transition: height 0.25s; }
+    .bar.win { background: var(--good); }
+    .bar-lbl { font-family: monospace; font-size: 0.65rem; color: var(--muted); margin-top: 4px; }
+    .status { font-size: 0.85rem; color: var(--muted); margin-left: auto; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>Project 17: Grover's Search & 2×2 Sudoku</h1>
+  <div class="subtitle">Live interactive frontend powered by your Qiskit backend (<code>grover_basic.py</code>, <code>grover_sudoku.py</code>, <code>grover_noise.py</code>)</div>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('basic', this)">1. Treasure Chests (grover_basic.py)</button>
+    <button class="tab-btn" onclick="switchTab('sudoku', this)">2. 2×2 Mini-Sudoku (grover_sudoku.py)</button>
+  </div>
+
+  <!-- TAB 1: TREASURE CHESTS -->
+  <div id="tab-basic" class="panel active">
+    <div class="card">
+      <div class="row">
+        <div>
+          <span style="color:var(--muted); font-size:0.85rem;">Lock Passcode (Target):</span>
+          <span class="lock-badge" id="lock-badge">🔒 1011</span>
+        </div>
+        <div class="status" id="basic-status">Click a chest to change target, then pick a loop (0–4).</div>
+      </div>
+
+      <div class="controls">
+        <span>Run Loop (<code>k</code>):</span>
+        <button class="action active-loop" onclick="runBasic(0, this)">Loop 0 (Start)</button>
+        <button class="action" onclick="runBasic(1, this)">Loop 1</button>
+        <button class="action" onclick="runBasic(2, this)">Loop 2</button>
+        <button class="action" onclick="runBasic(3, this)">Loop 3 (Peak)</button>
+        <button class="action" onclick="runBasic(4, this)">Loop 4 (Drop!)</button>
+        <button class="action primary" onclick="toggleOpen()">Open Locks</button>
+      </div>
+
+      <div class="chests" id="chests-grid"></div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+        <strong>Formula Behind That Probability (Step-by-Step)</strong>
+        <span id="slope-note" style="font-size:0.88rem;"></span>
+      </div>
+      <div class="math-box" id="math-box">Loading from Qiskit backend...</div>
+    </div>
+
+    <div class="card">
+      <strong>Probability Curve (Boosts to Loop 3 → Drops at Loop 4)</strong>
+      <svg class="chart" id="curve-svg" viewBox="0 0 600 180"></svg>
+    </div>
+  </div>
+
+  <!-- TAB 2: 2x2 SUDOKU -->
+  <div id="tab-sudoku" class="panel">
+    <div class="card">
+      <div class="row">
+        <div>
+          <strong>Click cells to flip 0 / 1 and watch the <code>CX</code> (CNOT) gates check each rule:</strong>
+          <div style="color:var(--muted); font-size:0.85rem; margin-top:2px;">Only <code>0110</code> and <code>1001</code> pass all 4 rules.</div>
+        </div>
+      </div>
+      <div class="row" style="margin-top:14px; align-items:flex-start;">
+        <div class="sudoku-grid">
+          <button class="cell-btn" id="v0" onclick="toggleCell(0)">0</button>
+          <button class="cell-btn" id="v1" onclick="toggleCell(1)">1</button>
+          <button class="cell-btn" id="v2" onclick="toggleCell(2)">1</button>
+          <button class="cell-btn" id="v3" onclick="toggleCell(3)">0</button>
+        </div>
+        <div class="gate-list" id="gate-list"></div>
+      </div>
+      <div id="sudoku-verdict" style="margin-top:12px; font-weight:700;"></div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between;">
+        <strong>Live Qiskit Output (<code>grover_sudoku.py</code> & <code>grover_noise.py</code>)</strong>
+        <div class="controls" style="margin:0;">
+          <label style="font-size:0.88rem; display:flex; align-items:center; gap:6px; cursor:pointer;">
+            <input type="checkbox" id="noise-toggle" /> 2% CX Hardware Noise
+          </label>
+          <button class="action primary" onclick="runSudoku()">Run Backend (k = 2)</button>
+        </div>
+      </div>
+      <div id="sudoku-summary" style="margin-top:8px; color:var(--muted); font-size:0.9rem;"></div>
+      <div class="bars" id="sudoku-bars"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let currentTarget = "1011";
+  let currentK = 0;
+  let locksOpen = false;
+  let cells = [0, 1, 1, 0];
+
+  function switchTab(name, btn) {
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-' + name).classList.add('active');
+    btn.classList.add('active');
+    if (name === 'sudoku') runSudoku();
+  }
+
+  function toggleOpen() {
+    locksOpen = !locksOpen;
+    document.querySelectorAll('.chest').forEach(el => {
+      el.classList.toggle('opened', locksOpen);
+      const isTgt = el.dataset.code === currentTarget;
+      el.querySelector('.icon').textContent = locksOpen ? (isTgt ? '💰' : '💨') : '🔒';
+    });
+  }
+
+  async function runBasic(k, btn) {
+    currentK = k;
+    if (btn) {
+      document.querySelectorAll('#tab-basic .controls .action').forEach(b => b.classList.remove('active-loop'));
+      btn.classList.add('active-loop');
+    }
+    document.getElementById('basic-status').textContent = 'Running grover_basic.py on localhost...';
+    const res = await fetch('/api/basic', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ target: currentTarget, iterations: k, shots: 1024 })
+    });
+    const data = await res.json();
+    document.getElementById('lock-badge').textContent = (locksOpen ? '🔓 ' : '🔒 ') + data.target;
+    document.getElementById('basic-status').textContent = `Measured P('${data.target}') = ${data.target_measured_prob}% (1024 shots)`;
+
+    const grid = document.getElementById('chests-grid');
+    grid.innerHTML = '';
+    for (let i = 0; i < 16; i++) {
+      const code = i.toString(2).padStart(4, '0');
+      const isTgt = code === data.target;
+      const div = document.createElement('div');
+      div.className = 'chest' + (isTgt ? ' target' : '') + (locksOpen ? ' opened' : '');
+      div.dataset.code = code;
+      div.onclick = () => { currentTarget = code; runBasic(currentK); };
+      div.innerHTML = `
+        <div class="code">${code}</div>
+        <div class="icon">${locksOpen ? (isTgt ? '💰' : '💨') : '🔒'}</div>
+        <div class="prob">${data.probs[code]}%</div>
+      `;
+      grid.appendChild(div);
+    }
+
+    const m = data.step_math;
+    const slope = document.getElementById('slope-note');
+    if (k === 4) {
+      slope.innerHTML = '<span class="badge-neg">Mean μ turned negative → probability dropped (negative slope)!</span>';
+    } else if (k === 3) {
+      slope.innerHTML = '<span class="badge-pos">Peak reached at k = 3!</span>';
+    } else {
+      slope.textContent = '';
+    }
+
+    if (k === 0) {
+      document.getElementById('math-box').innerHTML =
+        `Loop 0 (Hadamard Start): All 16 states get amplitude = 1 / √16 = <b>+0.25</b><br>` +
+        `Probability = |+0.25|² = <b>6.25%</b> each.`;
+    } else {
+      document.getElementById('math-box').innerHTML =
+        `1. <b>Oracle flips target sign:</b> Target = <b>${m.target_before}</b>, 15 Wrong = <b>${m.wrong_before}</b><br>` +
+        `2. <b>Mean (μ):</b> (15 × ${m.wrong_before} + (${m.target_before})) / 16 = <b class="${m.mean < 0 ? 'badge-neg' : 'badge-pos'}">${m.mean}</b>  (2μ = ${m.two_mean})<br>` +
+        `3. <b>Diffuser (2μ − a):</b><br>` +
+        `   • Target: ${m.two_mean} − (${m.target_before}) = <b>${m.target_after}</b> → |a|² = <b>${m.target_prob}%</b><br>` +
+        `   • Wrong:  ${m.two_mean} − (${m.wrong_before}) = <b>${m.wrong_after}</b> → |a|² = <b>${m.wrong_prob}%</b>`;
+    }
+    drawCurve(data.curve, k);
+  }
+
+  function drawCurve(curve, activeK) {
+    const svg = document.getElementById('curve-svg');
+    const padX = 50, padY = 25, w = 520, h = 130;
+    const pts = curve.map((p, idx) => {
+      const x = padX + (idx / 4) * w;
+      const y = padY + (1 - p.prob / 100) * h;
+      return { x, y, ...p };
+    });
+    let lines = '';
+    for (let i = 0; i < pts.length - 1; i++) {
+      const neg = pts[i + 1].prob < pts[i].prob;
+      lines += `<line x1="${pts[i].x}" y1="${pts[i].y}" x2="${pts[i+1].x}" y2="${pts[i+1].y}" stroke="${neg ? '#f87171' : '#34d399'}" stroke-width="3" />`;
+    }
+    const dots = pts.map(p => `
+      <circle cx="${p.x}" cy="${p.y}" r="${p.k === activeK ? 7 : 4.5}" fill="${p.k === activeK ? '#f5b942' : '#eef1f7'}" />
+      <text x="${p.x}" y="${p.y - 10}" fill="#eef1f7" font-size="11" text-anchor="middle">${p.prob}%</text>
+      <text x="${p.x}" y="${padY + h + 18}" fill="#9aa4bd" font-size="11" text-anchor="middle">k=${p.k}</text>
+    `).join('');
+    svg.innerHTML = `<line x1="${padX}" y1="${padY+h}" x2="${padX+w}" y2="${padY+h}" stroke="#2a2f42" />${lines}${dots}`;
+  }
+
+  function toggleCell(i) {
+    cells[i] = cells[i] ? 0 : 1;
+    document.getElementById('v' + i).textContent = cells[i];
+    renderSudokuGates();
+  }
+
+  function renderSudokuGates() {
+    const pairs = [
+      { c: 'c0', a: 0, b: 1, lbl: 'v0 ≠ v1 (Top)' },
+      { c: 'c1', a: 0, b: 2, lbl: 'v0 ≠ v2 (Left)' },
+      { c: 'c2', a: 1, b: 3, lbl: 'v1 ≠ v3 (Right)' },
+      { c: 'c3', a: 2, b: 3, lbl: 'v2 ≠ v3 (Bottom)' },
+    ];
+    let allPass = true;
+    const list = document.getElementById('gate-list');
+    list.innerHTML = '';
+    pairs.forEach(p => {
+      const va = cells[p.a], vb = cells[p.b];
+      const out = va ^ vb;
+      if (!out) allPass = false;
+      const div = document.createElement('div');
+      div.className = 'gate-item ' + (out ? 'pass' : 'fail');
+      div.innerHTML = `
+        <b>${p.c}</b> — ${p.lbl}<br>
+        CX(${va}) → CX(${vb}) = <b>${out}</b> ${out ? '✅' : '❌'}
+      `;
+      list.appendChild(div);
+    });
+    const code = cells.join('');
+    document.getElementById('sudoku-verdict').innerHTML = allPass
+      ? `<span class="badge-pos">Board ${code}: All 4 helpers = 1 → MCX fires Phase Kickback (−1)!</span>`
+      : `<span class="badge-neg">Board ${code}: Not all helpers are 1 → Phase Kickback does NOT fire.</span>`;
+  }
+
+  async function runSudoku() {
+    const noisy = document.getElementById('noise-toggle').checked;
+    document.getElementById('sudoku-summary').textContent = 'Running Qiskit backend...';
+    const res = await fetch('/api/sudoku', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ iterations: 2, noisy, cx_error: 0.02, shots: 1024 })
+    });
+    const data = await res.json();
+    document.getElementById('sudoku-summary').innerHTML =
+      `Combined success (<b>0110</b> + <b>1001</b>): <b>${data.combined_success}%</b> (${noisy ? 'Noisy ~2% CX error' : 'Ideal Simulator'})`;
+    const bars = document.getElementById('sudoku-bars');
+    bars.innerHTML = '';
+    for (let i = 0; i < 16; i++) {
+      const code = i.toString(2).padStart(4, '0');
+      const p = data.probs[code];
+      const win = code === '0110' || code === '1001';
+      bars.innerHTML += `
+        <div class="bar-col" title="${code}: ${p}%">
+          <div class="bar ${win ? 'win' : ''}" style="height:${Math.min(100, p * 1.8)}%"></div>
+          <div class="bar-lbl">${code}</div>
+        </div>`;
+    }
+  }
+
+  renderSudokuGates();
+  runBasic(0);
+</script>
+</body>
+</html>
